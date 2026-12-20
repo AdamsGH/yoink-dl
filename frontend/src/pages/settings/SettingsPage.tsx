@@ -90,9 +90,9 @@ export default function SettingsPage() {
   const [snapshot, setSnapshot] = useState<{ values: SettingsValues; etag: string } | null>(null)
   const [conflict, setConflict] = useState(false)
   const [reloading, setReloading] = useState(false)
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   const { flavor, setFlavor } = useTelegram()
-  const { data: identity } = useGetIdentity<User>()
+  const { data: identity, isLoading: identityLoading } = useGetIdentity<User>()
   const { handleSubmit, reset, watch, control, formState: { isSubmitting, isDirty } } = useForm<SettingsValues>({
     defaultValues: { quality: 'best', codec: 'avc1', container: 'mp4', audio_codec: 'best' },
   })
@@ -103,8 +103,8 @@ export default function SettingsPage() {
   const [hasPoolAccess, setHasPoolAccess] = useState(false)
   const [hasOAuthCookie, setHasOAuthCookie] = useState(false)
 
-  const loadSettings = useCallback(async () => {
-    const res = await dlSettingsApi.getMine()
+  const loadSettings = useCallback(async (signal?: AbortSignal) => {
+    const res = await dlSettingsApi.getMine(signal)
     const values = settingsValues(res.data)
     const etag = settingsEtag(res.headers)
     setSnapshot({ values, etag })
@@ -114,27 +114,32 @@ export default function SettingsPage() {
   }, [reset])
 
   useEffect(() => {
-    const dlPromise = loadSettings()
-      .catch(() => toast.error(i18n.t('settings.load_error')))
+    if (identityLoading) return
+    const controller = new AbortController()
+    const { signal } = controller
+    const dlPromise = loadSettings(signal)
 
     const oauthPromise = cookiesApi.listMine()
       .then((res) => {
+        if (signal.aborted) return
         setHasOAuthCookie(res.data.some((c: any) => c.is_oauth && c.domain === 'youtube.com' && c.is_valid))
       })
-      .catch(() => {})
 
     const corePromise = userSettingsApi
       .get()
       .then((res) => {
+        if (signal.aborted) return
         const lang = res.data.language
         if (SUPPORTED_LANGUAGES.includes(lang as SupportedLanguage)) {
           setCurrentLang(lang as SupportedLanguage)
         }
       })
-      .catch(() => {})
 
-    Promise.all([dlPromise, corePromise, oauthPromise]).finally(() => setLoading(false))
-  }, [loadSettings, i18n, identity?.role])
+    Promise.allSettled([dlPromise, corePromise, oauthPromise]).then(() => {
+      if (!signal.aborted) setLoading(false)
+    })
+    return () => controller.abort()
+  }, [loadSettings, identityLoading, identity?.role])
 
   const reloadSettings = async () => {
     setReloading(true)

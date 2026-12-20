@@ -35,6 +35,13 @@ test('settings requests require an exact server ETag without timestamp precision
   }
 })
 
+test('settings retain the exact origin revision when a proxy weakens or removes ETag', () => {
+  const tag = '"9223372036854775806"'
+  assert.equal(settingsEtag({ 'x-settings-etag': tag, etag: 'W/' + tag }), tag)
+  assert.equal(settingsEtag({ 'x-settings-etag': tag }), tag)
+  assert.throws(() => settingsEtag({ 'x-settings-etag': 'W/' + tag }))
+})
+
 test('format controls use canonical supported values and byte-exact split presets', () => {
   assert.deepEqual(CODEC_OPTIONS.map(option => option.value), ['avc1', 'av01', 'vp09'])
   assert.deepEqual(CONTAINER_OPTIONS.map(option => option.value), ['mp4', 'mkv'])

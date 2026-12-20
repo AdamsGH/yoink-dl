@@ -16,8 +16,8 @@ export interface DlAdminSettings {
 }
 
 export const dlSettingsApi = {
-  getMine: () =>
-    apiClient.get<DlUserSettings>('/dl/settings'),
+  getMine: (signal?: AbortSignal) =>
+    apiClient.get<DlUserSettings>('/dl/settings', { signal }),
 
   patchMine: (body: SettingsPatch, etag: string) =>
     apiClient.patch<DlUserSettings>('/dl/settings', body, { headers: { 'If-Match': etag } }),

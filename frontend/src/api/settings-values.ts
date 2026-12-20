@@ -39,7 +39,8 @@ export const SPLIT_OPTIONS = [
 ]
 
 export function settingsEtag(headers: unknown): string {
-  const etag = headers && typeof headers === 'object' && 'etag' in headers ? headers.etag : undefined
+  const fields = headers as Record<string, unknown> | null | undefined
+  const etag = fields?.['x-settings-etag'] ?? fields?.etag
   if (typeof etag !== 'string' || !/^"[0-9]+"$/.test(etag)) {
     throw new Error('Missing settings revision')
   }
